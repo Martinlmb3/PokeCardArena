@@ -64,7 +64,6 @@ class PokemonMasterController extends Controller
     {
         $user = auth()->user();
 
-
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'email' => [
@@ -77,7 +76,6 @@ class PokemonMasterController extends Controller
             'profilePicture' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 
-        // Update name and email if provided
         if (isset($validated['name'])) {
             $user->name = $validated['name'];
         }
@@ -85,26 +83,21 @@ class PokemonMasterController extends Controller
             $user->email = $validated['email'];
         }
 
-        // Update password if provided
         if (!empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
         }
 
-        // Handle profile picture upload
         if ($request->hasFile('profilePicture')) {
             $file = $request->file('profilePicture');
             $filename = time() . '_' . $user->id . '.' . $file->getClientOriginalExtension();
 
-            // Ensure the directory exists
             $directory = public_path('images/profiles');
             if (!file_exists($directory)) {
                 mkdir($directory, 0755, true);
             }
 
-            // Store in public/images/profiles/ directory
             $file->move($directory, $filename);
 
-            // Update user profile with new filename
             $user->profile = '/images/profiles/' . $filename;
         }
 
@@ -116,8 +109,7 @@ class PokemonMasterController extends Controller
     public function pokedex()
     {
         $user = auth()->user();
-        
-        // Get pokemon counts from the pokemon table linked via pokedexes
+
         $pokemonCounts = DB::table('pokemon')
             ->join('pokedexes', 'pokemon.pokedex_id', '=', 'pokedexes.id')
             ->where('pokedexes.pokemaster_id', $user->id)
@@ -147,7 +139,7 @@ class PokemonMasterController extends Controller
     public function pokemonCenter()
     {
         $user = auth()->user();
-        // Initialize default values if not set
+
         if (!$user->xp || !$user->title) {
             $user->update([
                 'xp' => $user->xp ?? 0,
@@ -155,14 +147,12 @@ class PokemonMasterController extends Controller
             ]);
         }
 
-        // Check how many pokemon caught today
         $today = Carbon::today();
         $pokemonCaughtToday = Pokemon::join('pokedexes', 'pokemon.pokedex_id', '=', 'pokedexes.id')
             ->where('pokedexes.pokemaster_id', $user->id)
             ->whereDate('pokemon.capture_at', $today)
             ->count();
 
-        // Fetch 12 random pokemon from API
         $apiService = new PokemonApiService();
         $randomPokemon = $apiService->fetchRandomPokemons();
 
@@ -177,9 +167,7 @@ class PokemonMasterController extends Controller
     public function catchPokemon(Request $request)
     {
         $user = auth()->user();
-        // User is already authenticated pokemaster
 
-        // Check daily limit
         $today = Carbon::today();
         $pokemonCaughtToday = Pokemon::join('pokedexes', 'pokemon.pokedex_id', '=', 'pokedexes.id')
             ->where('pokedexes.pokemaster_id', $user->id)
@@ -192,7 +180,6 @@ class PokemonMasterController extends Controller
             ]);
         }
 
-        // Get pokemon data from request
         $pokemonData = $request->validate([
             'id' => 'required|integer',
             'name' => 'required|string',
@@ -202,7 +189,6 @@ class PokemonMasterController extends Controller
             'is_mythical' => 'required|boolean',
         ]);
 
-        // Find or create pokedex entry for this trainer
         $pokedex = Pokedex::firstOrCreate(
             ['pokemaster_id' => $user->id],
             [
@@ -210,11 +196,10 @@ class PokemonMasterController extends Controller
                 'nbPokemon' => 0,
                 'nbPokemonMythic' => 0,
                 'nbPokemonLeg' => 0,
-                'pokemon_id' => null // This will be set to the first caught pokemon
+                'pokemon_id' => null
             ]
         );
 
-        // Save pokemon to database
         $pokemon = Pokemon::create([
             'name' => $pokemonData['name'],
             'image' => $pokemonData['image'],
@@ -224,13 +209,11 @@ class PokemonMasterController extends Controller
             'pokedex_id' => $pokedex->id
         ]);
 
-        // If this is the first pokemon for this pokedex, update the pokemon_id reference
         if ($pokedex->pokemon_id === null) {
             $pokedex->pokemon_id = $pokemon->id;
             $pokedex->save();
         }
 
-        // Update pokedex counters
         $pokedex->increment('nbPokemon');
         if ($pokemonData['is_legendary']) {
             $pokedex->increment('nbPokemonLeg');
@@ -239,14 +222,13 @@ class PokemonMasterController extends Controller
             $pokedex->increment('nbPokemonMythic');
         }
 
-        // Update trainer XP (bonus for legendary/mythical)
         $xpGain = 10;
         if ($pokemonData['is_legendary']) $xpGain += 50;
         if ($pokemonData['is_mythical']) $xpGain += 100;
-        
+
+
         $user->increment('xp', $xpGain);
 
-        // For Inertia, we need to redirect back with success data
         return redirect()->back()->with([
             'success' => "Caught {$pokemon->name}! Gained {$xpGain} XP!",
             'pokemon' => $pokemon,
@@ -259,7 +241,6 @@ class PokemonMasterController extends Controller
     {
         $user = auth()->user();
         if (!$user) {
-            // If not authenticated, show empty pokedex
             return Inertia::render('MyPokemon', [
                 'userPokemon' => [],
                 'totalCaught' => 0,
@@ -268,7 +249,6 @@ class PokemonMasterController extends Controller
             ]);
         }
 
-        // Get all Pokemon caught by this trainer
         $userPokemon = DB::table('pokemon')
             ->join('pokedexes', 'pokemon.pokedex_id', '=', 'pokedexes.id')
             ->where('pokedexes.pokemaster_id', $user->id)
@@ -290,7 +270,6 @@ class PokemonMasterController extends Controller
                 ];
             });
 
-        // Calculate statistics
         $totalCaught = $userPokemon->count();
         $totalMythical = $userPokemon->where('is_mythical', true)->count();
         $totalLegendary = $userPokemon->where('is_legendary', true)->count();

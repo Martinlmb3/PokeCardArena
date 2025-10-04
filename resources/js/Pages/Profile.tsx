@@ -25,7 +25,6 @@ export default function Profile({ user, errors = {}, success }: ProfileProps) {
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
-        // Ensure we're sending the current form values
         const formData = {
             name: data.name,
             email: data.email,

@@ -23,8 +23,7 @@ interface MyPokemonProps {
 export default function MyPokemon({ userPokemon, totalCaught, totalMythical, totalLegendary, trainerName }: MyPokemonProps) {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState('all');
-    
-    // Filter Pokemon based on search and type
+
     const filteredPokemon = userPokemon.filter(pokemon => {
         const matchesSearch = pokemon.name.toLowerCase().includes(searchTerm.toLowerCase());
         const matchesType = filterType === 'all' || 
@@ -56,7 +55,6 @@ export default function MyPokemon({ userPokemon, totalCaught, totalMythical, tot
         <Layout>
             <Head title="My Pokémon - PokéCard Arena" />
             <main className="bg-gray-200 p-5">
-                {/* Header with stats */}
                 <div className="max-w-6xl mx-auto mb-6">
                     <div className="bg-white rounded-lg shadow-xl p-6">
                         <h1 className="text-3xl font-bold text-center mb-4">
@@ -82,7 +80,7 @@ export default function MyPokemon({ userPokemon, totalCaught, totalMythical, tot
                         </div>
                     </div>
                 </div>
-                
+
                 {/* Search and Filter */}
                 <div className="max-w-4xl mx-auto mb-6">
                     <div className="bg-white rounded-lg shadow p-4">
@@ -155,10 +153,10 @@ export default function MyPokemon({ userPokemon, totalCaught, totalMythical, tot
                                             </span>
                                         )}
                                     </div>
-                                    
+
                                     {/* Pokemon Info */}
                                     <h3 className="font-bold text-lg mb-2 pr-16">{pokemon.name}</h3>
-                                    
+
                                     {/* Pokemon Image */}
                                     <div className="flex justify-center items-center h-32 mb-4">
                                         <img 
@@ -170,7 +168,7 @@ export default function MyPokemon({ userPokemon, totalCaught, totalMythical, tot
                                             }}
                                         />
                                     </div>
-                                    
+
                                     {/* Capture Info */}
                                     <div className="text-sm opacity-90">
                                         <p>Caught: {formatDate(pokemon.capture_date)}</p>

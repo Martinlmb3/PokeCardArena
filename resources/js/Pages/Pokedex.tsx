@@ -29,7 +29,6 @@ export default function Pokedex({ user }: PokedexProps) {
 
     const userData = user || defaultUser;
 
-    // Calculate progress percentage for rank up (assuming 1500 is max XP needed)
     const totalXPNeeded = 1500;
     const currentXP = userData.experience;
     const progressPercentage = Math.min((currentXP / totalXPNeeded) * 100, 100);
@@ -48,7 +47,7 @@ export default function Pokedex({ user }: PokedexProps) {
                             <h3 className="text-lg">You have gained <span className="text-green-600 font-bold">{userData.experience}XP</span></h3>
                             <h3 className="text-lg">You have <span className="text-purple-600 font-bold">{userData.totalPokemon}</span> Pokémon</h3>
                             <h3 className="text-lg text-red-600">You need <span className="font-bold">{userData.experienceToNext}xp</span> to rank up</h3>
-                            
+
                             {/* XP Progress Bar */}
                             <div className="mt-3">
                                 <div className="flex justify-between text-sm text-gray-600 mb-1">

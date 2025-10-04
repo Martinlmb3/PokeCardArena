@@ -41,7 +41,6 @@ class PokemonApiService
 
     public function fetchPokemonDetails($pokemonId): array
     {
-        // Fetch basic pokemon data
         $json_data = file_get_contents(self::$baseUrl . $pokemonId);
 
         if ($json_data === false) {
@@ -53,7 +52,6 @@ class PokemonApiService
 
         $data = json_decode($json_data, true);
 
-        // Fetch species data for legendary/mythical info
         $species_json = file_get_contents(self::$speciesUrl . $pokemonId);
         $species_data = $species_json ? json_decode($species_json, true) : null;
 

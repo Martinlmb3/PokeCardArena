@@ -96,20 +96,20 @@ export default function Index() {
     return (
         <Layout>
             <Head title="PokéCard Arena - Home" />
-            <main className="relative bg-gradient-to-br from-blue-900 via-purple-800 to-red-900 p-5 overflow-hidden">
+            <main className="relative bg-gradient-to-br from-gray-900 via-gray-800 to-red-900 p-5 overflow-hidden">
                 {/* Animated Background Particles */}
                 <div className="absolute inset-0 pointer-events-none">
                     {particles.map(particle => (
                         <div
                             key={particle.id}
-                            className="absolute bg-yellow-300 rounded-full animate-pulse"
+                            className="absolute bg-white rounded-full animate-pulse"
                             style={{
                                 left: `${particle.x}px`,
                                 top: `${particle.y}px`,
                                 width: `${particle.size}px`,
                                 height: `${particle.size}px`,
                                 opacity: particle.opacity,
-                                boxShadow: '0 0 10px rgba(255, 255, 0, 0.5)',
+                                boxShadow: '0 0 10px rgba(255, 255, 255, 0.5)',
                             }}
                         />
                     ))}
@@ -144,12 +144,12 @@ export default function Index() {
                     <div className="mb-20 max-w-6xl mx-auto">
                         <article className="text-white mb-12 px-6">
                             <h1 className="text-6xl md:text-8xl font-extrabold mb-6 leading-tight transform hover:scale-105 transition-all duration-300 cursor-default">
-                                <span className="text-red-400 drop-shadow-lg bg-gradient-to-r from-red-400 to-yellow-400 bg-clip-text text-transparent animate-pulse">PokéCard Arena</span><br /></h1>
-                                <span className="md:text-7xl text-white drop-shadow-lg hover:text-yellow-200 transition-colors duration-300">The place Where You Catch 'Em All, Daily!</span>
+                                <span className="text-red-400 drop-shadow-lg bg-gradient-to-r from-red-400 to-red-600 bg-clip-text text-transparent animate-pulse">PokéCard Arena</span><br /></h1>
+                                <span className="md:text-7xl text-white drop-shadow-lg hover:text-gray-200 transition-colors duration-300">The place Where You Catch 'Em All, Daily!</span>
 
                         </article>
                         <article className="mb-16 px-8">
-                            <h3 className="text-3xl md:text-4xl text-white leading-relaxed font-medium drop-shadow-md hover:text-yellow-100 transition-colors duration-300">
+                            <h3 className="text-3xl md:text-4xl text-white leading-relaxed font-medium drop-shadow-md hover:text-gray-100 transition-colors duration-300">
                                 Yup, you read that right! Log in daily for your chance to loot awesome Pokemon cards.<br />
                                 Build your dream deck without spending a dime. Let the daily looting begin!
                             </h3>
@@ -162,7 +162,7 @@ export default function Index() {
                             </button>
                         </Link>
                         <Link href="/login">
-                            <button className="bg-gradient-to-r from-yellow-500 to-yellow-600 hover:from-yellow-600 hover:to-yellow-700 text-white font-bold py-4 px-8 rounded-lg transition duration-300 ease-in-out transform hover:scale-105 hover:shadow-lg hover:shadow-yellow-500/25" style={{ borderRadius: '0.5rem' }}>
+                            <button className="bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white font-bold py-4 px-8 rounded-lg transition duration-300 ease-in-out transform hover:scale-105 hover:shadow-lg hover:shadow-gray-500/25" style={{ borderRadius: '0.5rem' }}>
                                 Login
                             </button>
                         </Link>

@@ -31,11 +31,9 @@ export default function PokemonCenter({ pokemon, dailyLimit, pokemonCaughtToday,
             return;
         }
 
-        // Reveal the pokemon first
         if (!revealedPokemon.includes(clickedPokemon.id)) {
             setRevealedPokemon(prev => [...prev, clickedPokemon.id]);
-            
-            // After revealing, catch the pokemon
+
             setTimeout(() => {
                 catchPokemon(clickedPokemon);
             }, 500);
@@ -56,10 +54,8 @@ export default function PokemonCenter({ pokemon, dailyLimit, pokemonCaughtToday,
             onSuccess: () => {
                 setCaughtPokemon(prev => [...prev, pokemon.id]);
                 setCurrentRemaining(prev => prev - 1);
-                // Success message will be shown via flash data
             },
             onError: () => {
-                // Error message will be shown via errors prop
             }
         });
     };
@@ -143,7 +139,7 @@ export default function PokemonCenter({ pokemon, dailyLimit, pokemonCaughtToday,
                                 }`}
                             >
                                 {!isRevealed ? (
-                                    // Blacked out Pokemon
+                                    /* Blacked out Pokemon */
                                     <div className="w-full h-full bg-black rounded-lg flex items-center justify-center">
                                         <div className="text-white text-center">
                                             <div className="w-16 h-16 bg-gray-800 rounded-full mx-auto mb-2 flex items-center justify-center">
@@ -153,7 +149,7 @@ export default function PokemonCenter({ pokemon, dailyLimit, pokemonCaughtToday,
                                         </div>
                                     </div>
                                 ) : (
-                                    // Revealed Pokemon
+                                    /* Revealed Pokemon */
                                     <div className={`w-full h-full ${getTypeColor(poke.types)} rounded-lg p-4 relative overflow-hidden`}>
                                         <div className="absolute top-2 right-2">
                                             {poke.is_legendary && <span className="bg-orange-500 text-white px-2 py-1 rounded text-xs">Legendary</span>}
