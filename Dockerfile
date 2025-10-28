@@ -1,137 +1,122 @@
-# Use PHP 8.2 with Apache
-FROM php:8.2-apache
+# syntax = docker/dockerfile:experimental
 
-# Set working directory
+ARG PHP_VERSION=8.2
+ARG NODE_VERSION=18
+FROM ubuntu:22.04 as base
+LABEL fly_launch_runtime="laravel"
+
+# PHP_VERSION needs to be repeated here
+# See https://docs.docker.com/engine/reference/builder/#understand-how-arg-and-from-interact
+ARG PHP_VERSION
+ENV DEBIAN_FRONTEND=noninteractive \
+    COMPOSER_ALLOW_SUPERUSER=1 \
+    COMPOSER_HOME=/composer \
+    COMPOSER_MAX_PARALLEL_HTTP=24 \
+    PHP_PM_MAX_CHILDREN=10 \
+    PHP_PM_START_SERVERS=3 \
+    PHP_MIN_SPARE_SERVERS=2 \
+    PHP_MAX_SPARE_SERVERS=4 \
+    PHP_DATE_TIMEZONE=UTC \
+    PHP_DISPLAY_ERRORS=Off \
+    PHP_ERROR_REPORTING=22527 \
+    PHP_MEMORY_LIMIT=256M \
+    PHP_MAX_EXECUTION_TIME=90 \
+    PHP_POST_MAX_SIZE=100M \
+    PHP_UPLOAD_MAX_FILE_SIZE=100M \
+    PHP_ALLOW_URL_FOPEN=Off
+
+# Prepare base container: 
+# 1. Install PHP, Composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY .fly/php/ondrej_ubuntu_php.gpg /etc/apt/trusted.gpg.d/ondrej_ubuntu_php.gpg
+ADD .fly/php/packages/${PHP_VERSION}.txt /tmp/php-packages.txt
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gnupg2 ca-certificates git-core curl zip unzip \
+                                                  rsync vim-tiny htop sqlite3 nginx supervisor cron \
+    && ln -sf /usr/bin/vim.tiny /etc/alternatives/vim \
+    && ln -sf /etc/alternatives/vim /usr/bin/vim \
+    && echo "deb http://ppa.launchpad.net/ondrej/php/ubuntu jammy main" > /etc/apt/sources.list.d/ondrej-ubuntu-php-focal.list \
+    && apt-get update \
+    && apt-get -y --no-install-recommends install $(cat /tmp/php-packages.txt) \
+    && ln -sf /usr/sbin/php-fpm${PHP_VERSION} /usr/sbin/php-fpm \
+    && mkdir -p /var/www/html/public && echo "index" > /var/www/html/public/index.php \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /usr/share/doc/*
+
+# 2. Copy config files to proper locations
+COPY .fly/nginx/ /etc/nginx/
+COPY .fly/fpm/ /etc/php/${PHP_VERSION}/fpm/
+COPY .fly/supervisor/ /etc/supervisor/
+COPY .fly/entrypoint.sh /entrypoint
+COPY .fly/start-nginx.sh /usr/local/bin/start-nginx
+RUN chmod 754 /usr/local/bin/start-nginx
+    
+# 3. Copy application code, skipping files based on .dockerignore
+COPY . /var/www/html
 WORKDIR /var/www/html
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    git \
-    curl \
-    libpng-dev \
-    libonig-dev \
-    libxml2-dev \
-    libzip-dev \
-    libpq-dev \
-    zip \
-    unzip \
-    nodejs \
-    npm \
-    && rm -rf /var/lib/apt/lists/*
+# 4. Setup application dependencies 
+RUN composer install --optimize-autoloader --no-dev \
+    && mkdir -p storage/logs \
+    && php artisan optimize:clear \
+    && chown -R www-data:www-data /var/www/html \
+    && echo "MAILTO=\"\"\n* * * * * www-data /usr/bin/php /var/www/html/artisan schedule:run" > /etc/cron.d/laravel \
+    && sed -i 's/protected \$proxies/protected \$proxies = "*"/g' app/Http/Middleware/TrustProxies.php;\
+    if [ -d .fly ]; then cp .fly/entrypoint.sh /entrypoint; chmod +x /entrypoint; fi;
 
-# Install PHP extensions
-RUN docker-php-ext-install pdo_pgsql mbstring exif pcntl bcmath gd zip
 
-# Install Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-# Copy composer files and install PHP dependencies (without classmap initially)
-COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-scripts --no-interaction
 
-# Copy application code AFTER composer install
+# Multi-stage build: Build static assets
+# This allows us to not include Node within the final container
+FROM node:${NODE_VERSION} as node_modules_go_brrr
+
+RUN mkdir /app
+
+RUN mkdir -p  /app
+WORKDIR /app
 COPY . .
+COPY --from=base /var/www/html/vendor /app/vendor
 
-# Regenerate autoloader with production optimizations
-# Use classmap-authoritative to ensure all classes are properly mapped
-RUN composer dump-autoload --optimize --classmap-authoritative --no-dev
+# Use yarn or npm depending on what type of
+# lock file we might find. Defaults to
+# NPM if no lock file is found.
+# Note: We run "production" for Mix and "build" for Vite
+RUN if [ -f "vite.config.js" ] || [ -f "vite.config.ts" ]; then \
+        ASSET_CMD="build"; \
+    else \
+        ASSET_CMD="production"; \
+    fi; \
+    if [ -f "yarn.lock" ]; then \
+        yarn install --frozen-lockfile; \
+        yarn $ASSET_CMD; \
+    elif [ -f "pnpm-lock.yaml" ]; then \
+        corepack enable && corepack prepare pnpm@latest-8 --activate; \
+        pnpm install --frozen-lockfile; \
+        pnpm run $ASSET_CMD; \
+    elif [ -f "package-lock.json" ]; then \
+        npm ci --no-audit; \
+        npm run $ASSET_CMD; \
+    else \
+        npm install; \
+        npm run $ASSET_CMD; \
+    fi;
 
-# Verify that critical classes can be loaded
-RUN php verify-docker.php
+# From our base container created above, we
+# create our final image, adding in static
+# assets that we generated above
+FROM base
 
-# Install Node dependencies and build frontend
-COPY package.json package-lock.json* ./
-RUN npm ci && npm run build && npm ci --omit=dev
+# Packages like Laravel Nova may have added assets to the public directory
+# or maybe some custom assets were added manually! Either way, we merge
+# in the assets we generated above rather than overwrite them
+COPY --from=node_modules_go_brrr /app/public /var/www/html/public-npm
+RUN rsync -ar /var/www/html/public-npm/ /var/www/html/public/ \
+    && rm -rf /var/www/html/public-npm \
+    && chown -R www-data:www-data /var/www/html
 
-# Set permissions
-RUN chown -R www-data:www-data /var/www/html \
-    && chmod -R 755 /var/www/html/storage \
-    && chmod -R 755 /var/www/html/bootstrap/cache
+# 5. Setup Entrypoint
+EXPOSE 8080
 
-# Create necessary directories
-RUN mkdir -p /var/www/html/storage/logs
-
-# Enable Apache rewrite module
-RUN a2enmod rewrite
-
-# Configure Apache for Laravel
-RUN echo '<VirtualHost *:80>\n\
-    DocumentRoot /var/www/html/public\n\
-    \n\
-    <Directory /var/www/html/public>\n\
-    AllowOverride All\n\
-    Options Indexes FollowSymLinks\n\
-    Require all granted\n\
-    </Directory>\n\
-    \n\
-    ErrorLog ${APACHE_LOG_DIR}/error.log\n\
-    CustomLog ${APACHE_LOG_DIR}/access.log combined\n\
-    </VirtualHost>' > /etc/apache2/sites-available/000-default.conf
-
-# Startup script with proper environment variable handling
-RUN echo '#!/bin/bash\n\
-    echo "Creating .env file from environment variables"\n\
-    echo "APP_NAME=${APP_NAME:-PokeCardArena}" > .env\n\
-    echo "APP_ENV=${APP_ENV:-production}" >> .env\n\
-    echo "APP_KEY=${APP_KEY}" >> .env\n\
-    echo "APP_DEBUG=${APP_DEBUG:-false}" >> .env\n\
-    echo "APP_URL=${APP_URL}" >> .env\n\
-    echo "APP_TIMEZONE=UTC" >> .env\n\
-    echo "" >> .env\n\
-    echo "DB_CONNECTION=pgsql" >> .env\n\
-    echo "DATABASE_URL=${DATABASE_URL}" >> .env\n\
-    echo "" >> .env\n\
-    echo "SESSION_DRIVER=database" >> .env\n\
-    echo "SESSION_LIFETIME=120" >> .env\n\
-    echo "SESSION_ENCRYPT=false" >> .env\n\
-    echo "" >> .env\n\
-    echo "QUEUE_CONNECTION=database" >> .env\n\
-    echo "CACHE_STORE=database" >> .env\n\
-    echo "" >> .env\n\
-    echo "LOG_CHANNEL=stack" >> .env\n\
-    echo "LOG_LEVEL=${LOG_LEVEL:-error}" >> .env\n\
-    echo "" >> .env\n\
-    echo "# Force HTTPS for assets" >> .env\n\
-    echo "ASSET_URL=https://pokecardarena.onrender.com" >> .env\n\
-    echo "MIX_ASSET_URL=https://pokecardarena.onrender.com" >> .env\n\
-    \n\
-    # Fix permissions at runtime\n\
-    chown -R www-data:www-data /var/www/html/storage\n\
-    chown -R www-data:www-data /var/www/html/bootstrap/cache\n\
-    chmod -R 775 /var/www/html/storage\n\
-    chmod -R 775 /var/www/html/bootstrap/cache\n\
-    \n\
-    # Verify APP_KEY is set\n\
-    if [ -z "${APP_KEY}" ]; then\n\
-    echo "ERROR: APP_KEY environment variable is required"\n\
-    exit 1\n\
-    fi\n\
-    \n\
-    # Wait for database\n\
-    echo "Waiting for database..."\n\
-    sleep 5\n\
-    \n\
-    # Fresh database setup - drop all tables and recreate\n\
-    echo "Setting up fresh database..."\n\
-    php artisan migrate:fresh --force || echo "Fresh migration failed, trying regular migrate..."\n\
-    php artisan migrate --force || echo "Migration failed, continuing..."\n\
-    \n\
-    # Verify critical classes are loaded\n\
-    echo "Verifying class loading..."\n\
-    php verify-docker.php || exit 1\n\
-    \n\
-    # Clear and cache config\n\
-    php artisan config:clear\n\
-    php artisan config:cache\n\
-    php artisan route:cache\n\
-    \n\
-    # Start Apache\n\
-    echo "Starting Apache..."\n\
-    apache2-foreground\n\
-    ' > /usr/local/bin/start.sh && chmod +x /usr/local/bin/start.sh
-
-# Expose port 80
-EXPOSE 80
-
-# Start with custom script
-CMD ["/usr/local/bin/start.sh"]
+ENTRYPOINT ["/entrypoint"]
