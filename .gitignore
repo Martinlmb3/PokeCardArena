@@ -45,6 +45,9 @@ verify-docker.php
 # Deployment docs (optional - uncomment if you don't want it tracked)
 # DEPLOYMENT.md
 
+# Migration documentation
+MIGRATION_TO_NEXTJS.md
+
 
 #Ignore vscode AI rules
 .github\instructions\codacy.instructions.md
